@@ -1,0 +1,26 @@
+# Toolchain (see README: tools/android-sdk, tools/jdk are installed locally)
+/tools/android-sdk
+/tools/jdk
+/tools/re-venv
+
+# Build output
+build/
+*.apk
+*.idsig
+*.o
+
+# Signing key: generated locally by build-apk.sh on first build
+*.keystore
+
+# Game data is never committed: bring your own WAD
+*.wad
+*.WAD
+/wads/
+
+# Camera firmware dumps and RE caches (Sony's property, not redistributable)
+/re/
+*.pkl
+
+# Logs from the camera
+/logs/
+*.log

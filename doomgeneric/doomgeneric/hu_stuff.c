@@ -380,15 +380,121 @@ void HU_Start(void)
 
 }
 
+#ifdef CAMDOOM
+// CamDoom draws the message line itself, 1.5x larger, into the final 640x480 frame (HU_CamDrawMessage).
+static boolean cam_msg_frame;   // HU_Drawer ran for the frame being finished
+#endif
+
 void HU_Drawer(void)
 {
 
+#ifdef CAMDOOM
+    cam_msg_frame = true;
+#else
     HUlib_drawSText(&w_message);
+#endif
     HUlib_drawIText(&w_chat);
     if (automapactive)
 	HUlib_drawTextLine(&w_title, false);
 
 }
+
+#ifdef CAMDOOM
+// Output pixels per Doom pixel at 1.5x the normal 2 x 2.4 scaling (vertical in tenths).
+#define CAM_MSG_SX   3
+#define CAM_MSG_SY10 36
+#define CAM_MSG_MARGIN 4
+#define CAM_W 640
+#define CAM_H 480
+
+static int CamCharWidth(unsigned char c)
+{
+    c = toupper(c);
+    if (c != ' ' && c >= HU_FONTSTART && c <= '_')
+        return SHORT(hu_font[c - HU_FONTSTART]->width);
+    return 4;
+}
+
+static void CamDrawGlyph(uint16_t *px, int stride, const uint32_t *pal2, patch_t *p, int gx, int gy)
+{
+    int col, w = SHORT(p->width);
+
+    gx -= SHORT(p->leftoffset);
+    gy -= SHORT(p->topoffset);
+    for (col = 0; col < w; col++)
+    {
+        column_t *column = (column_t *) ((byte *) p + LONG(p->columnofs[col]));
+        int x0 = CAM_MSG_MARGIN + (gx + col) * CAM_MSG_SX;
+        if (x0 < 0 || x0 + CAM_MSG_SX > CAM_W)
+            continue;
+        while (column->topdelta != 0xff)
+        {
+            byte *src = (byte *) column + 3;
+            int i;
+            for (i = 0; i < column->length; i++)
+            {
+                int gyy = gy + column->topdelta + i;
+                int y0 = CAM_MSG_MARGIN + gyy * CAM_MSG_SY10 / 10;
+                int y1 = CAM_MSG_MARGIN + (gyy + 1) * CAM_MSG_SY10 / 10;
+                uint16_t c = (uint16_t) pal2[src[i]];
+                int y, x;
+                if (y0 < 0 || y1 > CAM_H)
+                    continue;
+                for (y = y0; y < y1; y++)
+                {
+                    uint16_t *o = (uint16_t *) ((char *) px + y * stride) + x0;
+                    for (x = 0; x < CAM_MSG_SX; x++)
+                        o[x] = c;
+                }
+            }
+            column = (column_t *) ((byte *) column + column->length + 4);
+        }
+    }
+}
+
+// Draws the current message (pickups etc.) at the top left of the RGB565 frame, word-wrapped to the width.
+void HU_CamDrawMessage(uint16_t *px, int stride, const uint32_t *pal2)
+{
+    hu_textline_t *l;
+    int maxw = (CAM_W - 2 * CAM_MSG_MARGIN) / CAM_MSG_SX;
+    int lineh = SHORT(hu_font[0]->height) + 1;
+    int start = 0, gy = 0;
+
+    if (!cam_msg_frame)
+        return;
+    cam_msg_frame = false;
+    if (!message_on)
+        return;
+    l = &w_message.l[w_message.cl];
+    while (start < l->len && gy * CAM_MSG_SY10 / 10 < CAM_H / 3)
+    {
+        // longest run from `start` that fits, broken after a space when possible
+        int end = start, w = 0, lastspace = -1, i, gx = 0;
+        while (end < l->len && w + CamCharWidth(l->l[end]) <= maxw)
+        {
+            if (l->l[end] == ' ')
+                lastspace = end;
+            w += CamCharWidth(l->l[end]);
+            end++;
+        }
+        if (end < l->len && lastspace > start)
+            end = lastspace + 1;
+        if (end == start)
+            break;
+        for (i = start; i < end; i++)
+        {
+            unsigned char c = toupper((unsigned char) l->l[i]);
+            if (c != ' ' && c >= HU_FONTSTART && c <= '_')
+                CamDrawGlyph(px, stride, pal2, hu_font[c - HU_FONTSTART], gx, gy);
+            gx += CamCharWidth(c);
+        }
+        while (end < l->len && l->l[end] == ' ')
+            end++;
+        start = end;
+        gy += lineh;
+    }
+}
+#endif
 
 void HU_Erase(void)
 {

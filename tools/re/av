@@ -1,0 +1,6 @@
+#!/bin/sh
+# Thumb/ARM disassembly of the camera firmware: av ADDR [before] [after]   (-a for ARM mode)
+# Needs capstone (pip install capstone); set PYTHON to a venv's python if it isn't installed globally.
+# Runs from /tmp with -I so a local file can't shadow a stdlib module.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+cd /tmp && exec "${PYTHON:-python3}" -I "$HERE/avdis.py" "$@"

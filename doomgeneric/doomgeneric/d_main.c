@@ -241,7 +241,11 @@ void D_Display (void)
     
     // draw the view directly
     if (gamestate == GS_LEVEL && !automapactive && gametic)
+    {
+        CAM_PROF_BEGIN(t_r);
     	R_RenderPlayerView (&players[displayplayer]);
+        CAM_PROF_END(t_r, PROF_RENDER);
+    }
 
     if (gamestate == GS_LEVEL && gametic)
     	HU_Drawer ();
@@ -407,14 +411,18 @@ void doomgeneric_Tick()
     // frame syncronous IO operations
     I_StartFrame ();
 
+    CAM_PROF_BEGIN(t_tics);
     TryRunTics (); // will run at least one tic
+    CAM_PROF_END(t_tics, PROF_TICS);
 
     S_UpdateSounds (players[consoleplayer].mo);// move positional sounds
 
     // Update display, next frame, with current state.
     if (screenvisible)
     {
+        CAM_PROF_BEGIN(t_disp);
         D_Display ();
+        CAM_PROF_END(t_disp, PROF_DISPLAY);
     }
 }
 

@@ -641,6 +641,16 @@ void M_SaveSelect(int choice)
     M_StringCopy(saveOldString,savegamestrings[choice], SAVESTRINGSIZE);
     if (!strcmp(savegamestrings[choice], EMPTYSTRING))
 	savegamestrings[choice][0] = 0;
+#ifdef CAMDOOM
+    // No keyboard on the camera and Doom refuses an empty name: pre-fill empty slots with the level name.
+    if (savegamestrings[choice][0] == 0)
+    {
+        if (gamemode == commercial)
+            M_snprintf(savegamestrings[choice], SAVESTRINGSIZE, "MAP%02d", gamemap);
+        else
+            M_snprintf(savegamestrings[choice], SAVESTRINGSIZE, "E%dM%d", gameepisode, gamemap);
+    }
+#endif
     saveCharIndex = strlen(savegamestrings[choice]);
 }
 

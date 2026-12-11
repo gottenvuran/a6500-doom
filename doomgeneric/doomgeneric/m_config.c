@@ -1608,7 +1608,7 @@ static const int scantokey[128] =
 
 static void SaveDefaultCollection(default_collection_t *collection)
 {
-#if ORIGCODE
+#if ORIGCODE || defined(CAMDOOM)   // CamDoom: settings persist, key bindings stay built in
     default_t *defaults;
     int i, v;
     FILE *f;
@@ -1629,6 +1629,15 @@ static void SaveDefaultCollection(default_collection_t *collection)
         {
             continue;
         }
+
+#ifdef CAMDOOM
+        // Camera buttons map to Doom key codes that don't round-trip through the DOS scancode table.
+        if (defaults[i].type == DEFAULT_KEY
+         || (defaults[i].type == DEFAULT_STRING && *(char **) defaults[i].location == NULL))
+        {
+            continue;
+        }
+#endif
 
         // Print the name and line up all values at 30 characters
 
@@ -1770,7 +1779,7 @@ static void SetVariable(default_t *def, char *value)
 
 static void LoadDefaultCollection(default_collection_t *collection)
 {
-#if ORIGCODE
+#if ORIGCODE || defined(CAMDOOM)
     FILE *f;
     default_t *def;
     char defname[80];
@@ -1807,6 +1816,12 @@ static void LoadDefaultCollection(default_collection_t *collection)
 
             continue;
         }
+#ifdef CAMDOOM
+        if (def->type == DEFAULT_KEY)
+        {
+            continue;   // key bindings stay built in (see SaveDefaultCollection)
+        }
+#endif
 
         // Strip off trailing non-printable characters (\r characters
         // from DOS text files)

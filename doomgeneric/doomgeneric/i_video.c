@@ -318,6 +318,12 @@ void I_UpdateNoBlit (void)
 // I_FinishUpdate
 //
 
+#ifdef CAMDOOM
+// CamDoom: palette indices go straight into the RGB565 bitmap (see DG_DrawFrame8), no 32-bit buffer.
+uint32_t cam_pal2[256];
+void DG_DrawFrame8(const uint8_t *src, const uint32_t *pal2);
+#endif
+
 void I_FinishUpdate (void)
 {
     int y;
@@ -333,6 +339,15 @@ void I_FinishUpdate (void)
     //x_offset     = 0;
     x_offset_end = ((s_Fb.xres - (SCREENWIDTH  * fb_scaling)) * s_Fb.bits_per_pixel/8) - x_offset;
 
+#ifdef CAMDOOM
+    {
+        CAM_PROF_BEGIN(t_df);
+        DG_DrawFrame8(I_VideoBuffer, cam_pal2);
+        CAM_PROF_END(t_df, PROF_DRAWFRAME);
+        return;
+    }
+#endif
+    CAM_PROF_BEGIN(t_conv);
     /* DRAW SCREEN */
     line_in  = (unsigned char *) I_VideoBuffer;
     line_out = (unsigned char *) DG_ScreenBuffer;
@@ -365,8 +380,13 @@ void I_FinishUpdate (void)
         }
         line_in += SCREENWIDTH;
     }
+    CAM_PROF_END(t_conv, PROF_CONVERT);
 
-	DG_DrawFrame();
+    {
+        CAM_PROF_BEGIN(t_df);
+	    DG_DrawFrame();
+        CAM_PROF_END(t_df, PROF_DRAWFRAME);
+    }
 }
 
 //
@@ -410,6 +430,12 @@ void I_SetPalette (byte* palette)
         colors[i].r = gammatable[usegamma][*palette++];
         colors[i].g = gammatable[usegamma][*palette++];
         colors[i].b = gammatable[usegamma][*palette++];
+#ifdef CAMDOOM
+        {
+            uint32_t p = ((colors[i].r & 0xF8) << 8) | ((colors[i].g & 0xFC) << 3) | (colors[i].b >> 3);
+            cam_pal2[i] = p | (p << 16);   // two identical RGB565 pixels (2x horizontal scaling)
+        }
+#endif
     }
 
 #ifdef CMAP256
